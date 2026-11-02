@@ -15,3 +15,4 @@ crash.*.log
 
 # Packaged application
 app.zip
+.DS_Store
