@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#5c94fc" />
+  <meta name="description" content="Pixel Trail: an original one-level 8-bit side-scrolling platformer, built with JavaScript and deployed on Azure." />
+  <title>PIXEL TRAIL • LEVEL 01</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/game.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="mast-brand"><span class="mini-star">✦</span><span>PIXEL TRAIL <small>8-BIT PLATFORM ADVENTURE</small></span></div>
+      <div class="mast-tools"><span id="environment" class="env">LOCAL</span><button id="soundBtn" class="smallBtn" type="button" aria-label="Toggle game sounds">♪ SOUND ON</button></div>
+    </header>
+    <section class="cabinet" aria-label="Pixel Trail game">
+      <div class="hud" aria-label="Game status">
+        <div><span>PLAYER</span><b>01</b></div>
+        <div><span>SCORE</span><b id="score">000000</b></div>
+        <div><span>COINS</span><b id="coins">× 00</b></div>
+        <div><span>WORLD</span><b>01 - 01</b></div>
+        <div><span>TIME</span><b id="time">300</b></div>
+        <div><span>LIVES</span><b id="lives">♥ ♥ ♥</b></div>
+      </div>
+      <canvas id="game" width="384" height="216" aria-label="Original 8-bit platform game. Move with arrow keys or A/D. Jump with Space, W, or up. Pause with P."></canvas>
+      <div class="message hidden" id="message" role="status"></div>
+      <div class="overlay" id="startOverlay">
+        <div class="titlePanel">
+          <p class="kicker">✦ ONE CLASSIC-STYLE LEVEL ✦</p>
+          <h1>PIXEL<br><span>TRAIL</span></h1>
+          <p class="subtitle">LEVEL 01 · SUNSHINE RUN</p>
+          <button id="startBtn" class="mainBtn" type="button">▶ START GAME</button>
+          <p class="hint">RUN · JUMP · COLLECT · REACH THE FLAG</p>
+        </div>
+      </div>
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="titlePanel slim"><p class="kicker">TAKE A BREAK</p><h2>PAUSED</h2><button id="resumeBtn" class="mainBtn" type="button">▶ RESUME</button></div>
+      </div>
+      <div class="overlay hidden" id="finishOverlay">
+        <div class="titlePanel slim"><p class="kicker" id="finishKicker">LEVEL COMPLETE</p><h2 id="finishTitle">YOU WIN!</h2><p class="result" id="finishStats"></p><button id="playAgainBtn" class="mainBtn" type="button">↻ PLAY AGAIN</button></div>
+      </div>
+    </section>
+    <div class="controlstrip">
+      <div class="stage-label"><span class="status-dot"></span><strong>01-01 · SUNSHINE RUN</strong><small>ONE LONG SCROLLING LEVEL</small></div>
+      <div class="ui-actions"><button id="pauseBtn" class="smallBtn" type="button">Ⅱ PAUSE</button><button id="resetBtn" class="smallBtn" type="button">↻ RESTART</button></div>
+    </div>
+    <div class="meter"><div id="progress"></div></div>
+    <div class="touch" aria-label="Mobile controls">
+      <div class="touchside"><button data-press="left" type="button" aria-label="Move left">◀</button><button data-press="right" type="button" aria-label="Move right">▶</button></div>
+      <div class="touchside"><button data-press="jump" type="button" aria-label="Jump">JUMP ↑</button></div>
+    </div>
+    <footer><span><b>CONTROLS</b> ← → or A D move • SPACE / ↑ / W jump • P pause • R restart</span><span>ORIGINAL PIXEL ART · JAVASCRIPT + AZURE</span></footer>
+  </main>
+</body>
+</html>
