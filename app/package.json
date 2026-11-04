@@ -1,10 +1,12 @@
 {
-  "name": "pixel-trail",
+  "name": "green-felt-klondike",
   "version": "1.0.0",
   "private": true,
-  "description": "An original single-level 8-bit platform game for Azure App Service",
+  "description": "Classic three-card-draw Klondike solitaire",
   "scripts": {
     "start": "node server.js"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

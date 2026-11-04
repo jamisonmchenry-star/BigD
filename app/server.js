@@ -1,37 +1,44 @@
-"use strict";
-const http = require("node:http");
-const fs = require("node:fs");
-const path = require("node:path");
-const port = Number(process.env.PORT) || 8080;
-const environment = process.env.ENVIRONMENT || "local";
-const routes = {
-  "/": ["index.html", "text/html; charset=utf-8"],
-  "/index.html": ["index.html", "text/html; charset=utf-8"],
-  "/style.css": ["style.css", "text/css; charset=utf-8"],
-  "/game.js": ["game.js", "text/javascript; charset=utf-8"]
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = __dirname;
+const port = process.env.PORT || 8080;
+const environment = process.env.ENVIRONMENT || 'local';
+
+const files = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/game.js': ['game.js', 'text/javascript; charset=utf-8']
 };
-const server = http.createServer((req, res) => {
-  const method = req.method;
-  if (method !== "GET" && method !== "HEAD") {
-    res.writeHead(405, { Allow: "GET, HEAD" }); res.end(); return;
+
+http.createServer((req, res) => {
+  const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ status: 'ok', environment }));
   }
-  let url;
-  try { url = new URL(req.url, "http://localhost"); }
-  catch { res.writeHead(400); res.end("Bad request"); return; }
-  if (url.pathname === "/health") {
-    res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
-    res.end(method === "HEAD" ? undefined : "ok"); return;
+  if (url.pathname === '/api/environment') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ environment }));
   }
-  if (url.pathname === "/api/config") {
-    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(method === "HEAD" ? undefined : JSON.stringify({ environment })); return;
+  const file = files[url.pathname];
+  if (!file || !['GET','HEAD'].includes(req.method || 'GET')) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Not found');
   }
-  const route = routes[url.pathname];
-  if (!route) { res.writeHead(404); res.end("Not found"); return; }
-  fs.readFile(path.join(__dirname, route[0]), (error, data) => {
-    if (error) { res.writeHead(500); res.end("Cannot load file"); return; }
-    res.writeHead(200, { "Content-Type": route[1], "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
-    res.end(method === "HEAD" ? undefined : data);
+  const fullPath = path.join(root, file[0]);
+  fs.readFile(fullPath, (error, content) => {
+    if (error) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Unable to load page');
+    }
+    res.writeHead(200, { 'Content-Type': file[1], 'Cache-Control': 'no-cache' });
+    if (req.method === 'HEAD') return res.end();
+    res.end(content);
   });
+}).listen(port, '0.0.0.0', () => {
+  console.log(`Klondike Solitaire listening on port ${port} (${environment})`);
 });
-server.listen(port, "0.0.0.0", () => console.log(`Pixel Trail listening on ${port} (${environment})`));

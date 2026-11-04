@@ -1,57 +1,90 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#5c94fc" />
-  <meta name="description" content="Pixel Trail: an original one-level 8-bit side-scrolling platformer, built with JavaScript and deployed on Azure." />
-  <title>PIXEL TRAIL • LEVEL 01</title>
-  <link rel="stylesheet" href="/style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103e32">
+  <meta name="description" content="Play classic three-card-draw Klondike Solitaire. Free, no sign-up, and works on desktop or mobile.">
+  <title>Klondike Solitaire · Draw Three</title>
+  <link rel="stylesheet" href="/style.css">
   <script src="/game.js" defer></script>
 </head>
 <body>
-  <main class="shell">
-    <header class="masthead">
-      <div class="mast-brand"><span class="mini-star">✦</span><span>PIXEL TRAIL <small>8-BIT PLATFORM ADVENTURE</small></span></div>
-      <div class="mast-tools"><span id="environment" class="env">LOCAL</span><button id="soundBtn" class="smallBtn" type="button" aria-label="Toggle game sounds">♪ SOUND ON</button></div>
-    </header>
-    <section class="cabinet" aria-label="Pixel Trail game">
-      <div class="hud" aria-label="Game status">
-        <div><span>PLAYER</span><b>01</b></div>
-        <div><span>SCORE</span><b id="score">000000</b></div>
-        <div><span>COINS</span><b id="coins">× 00</b></div>
-        <div><span>WORLD</span><b>01 - 01</b></div>
-        <div><span>TIME</span><b id="time">300</b></div>
-        <div><span>LIVES</span><b id="lives">♥ ♥ ♥</b></div>
-      </div>
-      <canvas id="game" width="384" height="216" aria-label="Original 8-bit platform game. Move with arrow keys or A/D. Jump with Space, W, or up. Pause with P."></canvas>
-      <div class="message hidden" id="message" role="status"></div>
-      <div class="overlay" id="startOverlay">
-        <div class="titlePanel">
-          <p class="kicker">✦ ONE CLASSIC-STYLE LEVEL ✦</p>
-          <h1>PIXEL<br><span>TRAIL</span></h1>
-          <p class="subtitle">LEVEL 01 · SUNSHINE RUN</p>
-          <button id="startBtn" class="mainBtn" type="button">▶ START GAME</button>
-          <p class="hint">RUN · JUMP · COLLECT · REACH THE FLAG</p>
+  <div class="site-shell">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-symbol" aria-hidden="true">♠</div>
+        <div>
+          <p class="eyebrow">THE CARD ROOM</p>
+          <h1>Solitaire<span class="brand-dot">.</span></h1>
         </div>
       </div>
-      <div class="overlay hidden" id="pauseOverlay">
-        <div class="titlePanel slim"><p class="kicker">TAKE A BREAK</p><h2>PAUSED</h2><button id="resumeBtn" class="mainBtn" type="button">▶ RESUME</button></div>
+      <div class="header-right">
+        <span class="draw-tag">KLONDIKE <span class="dot-separator">•</span> DRAW 3</span>
+        <span class="env-tag" id="env-tag" hidden></span>
       </div>
-      <div class="overlay hidden" id="finishOverlay">
-        <div class="titlePanel slim"><p class="kicker" id="finishKicker">LEVEL COMPLETE</p><h2 id="finishTitle">YOU WIN!</h2><p class="result" id="finishStats"></p><button id="playAgainBtn" class="mainBtn" type="button">↻ PLAY AGAIN</button></div>
+    </header>
+
+    <section class="toolbar" aria-label="Game tools">
+      <div class="stats" aria-label="Game statistics">
+        <div class="stat"><span class="stat-label">TIME</span><strong id="time-display">00:00</strong></div>
+        <div class="stat"><span class="stat-label">MOVES</span><strong id="moves-display">0</strong></div>
+        <div class="stat"><span class="stat-label">SCORE</span><strong id="score-display">0</strong></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="tool-button" id="undo-btn" title="Undo the last move (U)"><span aria-hidden="true">↶</span> Undo</button>
+        <button type="button" class="tool-button" id="hint-btn" title="Show a suggested move (H)"><span aria-hidden="true">✧</span> Hint</button>
+        <button type="button" class="tool-button primary" id="new-btn" title="Start a new game (N)"><span aria-hidden="true">↻</span> New game</button>
       </div>
     </section>
-    <div class="controlstrip">
-      <div class="stage-label"><span class="status-dot"></span><strong>01-01 · SUNSHINE RUN</strong><small>ONE LONG SCROLLING LEVEL</small></div>
-      <div class="ui-actions"><button id="pauseBtn" class="smallBtn" type="button">Ⅱ PAUSE</button><button id="resetBtn" class="smallBtn" type="button">↻ RESTART</button></div>
-    </div>
-    <div class="meter"><div id="progress"></div></div>
-    <div class="touch" aria-label="Mobile controls">
-      <div class="touchside"><button data-press="left" type="button" aria-label="Move left">◀</button><button data-press="right" type="button" aria-label="Move right">▶</button></div>
-      <div class="touchside"><button data-press="jump" type="button" aria-label="Jump">JUMP ↑</button></div>
-    </div>
-    <footer><span><b>CONTROLS</b> ← → or A D move • SPACE / ↑ / W jump • P pause • R restart</span><span>ORIGINAL PIXEL ART · JAVASCRIPT + AZURE</span></footer>
-  </main>
+
+    <main>
+      <div class="table-frame">
+        <div class="table-surface">
+          <div class="table-topline"><span>♣ &nbsp; CLASSIC CARD CLUB &nbsp; ♣</span><span>THREE-CARD DRAW</span></div>
+          <div class="board-scroll" aria-label="Solitaire game board" tabindex="0">
+            <section class="board" id="board">
+              <div class="top-row" id="top-row"></div>
+              <div class="tableau-row" id="tableau-row"></div>
+            </section>
+          </div>
+          <div class="table-footer"><span class="table-status" id="table-status" role="status" aria-live="polite">Ready to play. Draw three cards to begin.</span><span class="table-monogram">♠</span></div>
+        </div>
+      </div>
+      <div class="below-table">
+        <div class="help-inline"><span class="help-icon">i</span> <span><b>Double-click</b> a card to auto-move it. <b>Drag</b> cards, or select a card then its destination.</span></div>
+        <button class="rules-link" id="rules-btn" type="button">How to play <span aria-hidden="true">↗</span></button>
+      </div>
+    </main>
+
+    <footer class="site-footer"><span>Made for the love of a good card game.</span><span>♠ ♥ ♣ ♦</span></footer>
+  </div>
+
+  <div class="modal-backdrop" id="rules-modal" hidden>
+    <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      <span class="modal-kicker">RULES OF THE GAME</span>
+      <h2 id="rules-title">How to play Klondike</h2>
+      <div class="rules-copy">
+        <p><b>Goal:</b> Build all four foundation piles from Ace to King, with cards of the same suit.</p>
+        <p><b>Draw three:</b> Click the blue-backed stock pile to turn up to three cards. Only the top card of the waste pile can be played. When the stock is empty, click it to recycle the waste in the same order; redeals are unlimited.</p>
+        <p><b>Tableau:</b> Build downward by alternating red and black. Move one face-up card or a correctly ordered run. Only a King (or a run starting with a King) can fill an empty column.</p>
+        <p><b>Double-click:</b> Moves a card to its foundation if possible; otherwise to a legal tableau pile. You can also drag and drop, or click a card and then click its destination.</p>
+        <p><b>Tips:</b> Uncover face-down cards to open up more moves. Use Hint to see a suggestion, or Undo to try another choice. Games save automatically in this browser.</p>
+      </div>
+      <button type="button" class="modal-action" data-close-modal>Back to game</button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="win-modal" hidden>
+    <section class="modal-panel win-panel" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <span class="win-symbol" aria-hidden="true">♠ ♥ ♣ ♦</span>
+      <span class="modal-kicker">ALL FOUR FOUNDATIONS COMPLETE</span>
+      <h2 id="win-title">You won!</h2>
+      <p class="win-copy">Beautifully played. You cleared the entire deck.</p>
+      <div class="win-results"><span id="final-time"></span><span id="final-moves"></span><span id="final-score"></span></div>
+      <button type="button" class="modal-action" id="play-again-btn">Play another game</button>
+    </section>
+  </div>
 </body>
 </html>
