@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (after obtaining a real Google Cloud project ID).
+# No deployment is required for the course final project.
+project_id = "replace-with-your-google-cloud-project-id"
+location   = "US"

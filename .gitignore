@@ -1,18 +1,18 @@
-# Terraform working folder
+# Ignore local provider installations anywhere in the project.
 .terraform/
 
-# Terraform state files
+# Terraform state may contain credentials and must not be committed.
 *.tfstate
 *.tfstate.*
 terraform.tfstate.d/
+.terraform.tfstate.lock.info
 
-# Saved Terraform plans
+# Local plans, diagnostics, and application archives.
 *.tfplan
-
-# Crash logs
 crash.log
 crash.*.log
+*.zip
 
-# Packaged application
-app.zip
+# macOS metadata; no need to commit.
 .DS_Store
+__MACOSX/

@@ -27,6 +27,7 @@
   let lastClick = null;
   let statusText = 'Ready to play. Click the deck to draw three cards.';
   let hintMark = null;
+  let autoFinishing = false;
 
   function shuffle(values) {
     const cards = [...values];
@@ -94,7 +95,9 @@
     document.getElementById('time-display').textContent = formatTime(game.elapsed);
     document.getElementById('moves-display').textContent = game.moves;
     document.getElementById('score-display').textContent = game.score;
-    undoButton.disabled = history.length === 0;
+    undoButton.disabled = autoFinishing || history.length === 0;
+    document.getElementById('hint-btn').disabled = autoFinishing;
+    document.getElementById('new-btn').disabled = autoFinishing;
   }
   function cardName(id) { return `${CARDS[id].name} of ${SUIT_NAMES[CARDS[id].suit]}`; }
 
@@ -225,6 +228,7 @@
     save();
     render();
     if (game.won) displayWin();
+    else maybeAutoFinish();
     return true;
   }
 
@@ -258,6 +262,7 @@
     game.moves += 1;
     save();
     render();
+    maybeAutoFinish();
   }
 
   function sources() {
@@ -295,6 +300,13 @@
   }
 
   function autoMove(src) {
+    // Double-click should never pull a card back out of its foundation.
+    if (src.zone === 'foundation') {
+      selected = null;
+      render();
+      setStatus('That card is already on its foundation.');
+      return false;
+    }
     const moves = candidateMoves(src);
     if (!moves.length) {
       selected = null;
@@ -305,27 +317,253 @@
     return doMove(src, moves[0].dest);
   }
 
+  // Hint only recommends a move when it accomplishes something useful.
+  // In particular, putting a 3 of Hearts on another black 4 without exposing
+  // a card is a legal move, but not progress; recommending it causes loops.
+  function isProductiveHintMove(move) {
+    const src = move.src;
+    if (src.zone === 'foundation') return false; // Don't undo foundation progress.
+    if (move.dest.zone === 'foundation') return true;
+    if (src.zone === 'waste') return true; // Moving out of the waste unlocks cards.
+    if (src.zone !== 'tableau' || move.dest.zone !== 'tableau') return false;
+
+    const pile = game.tableau[Number(src.pile)];
+    const belowId = src.index > 0 ? pile[src.index - 1] : null;
+
+    // Revealing a face-down card is always a productive move.
+    if (belowId && !game.faceUp[belowId]) return true;
+
+    // Moving a stack can be productive if the newly exposed card has
+    // an actual follow-up move, not merely a reversible shuffle.
+    if (belowId && game.faceUp[belowId]) {
+      const below = CARDS[belowId];
+      if (game.foundations[below.suit].length === below.rank - 1) return true;
+      for (let col = 0; col < 7; col++) {
+        if (col === Number(src.pile) || col === Number(move.dest.pile)) continue;
+        const other = game.tableau[col];
+        if (!other.length) {
+          if (below.rank === 13) return true;
+        } else {
+          const top = CARDS[other[other.length - 1]];
+          if (top.color !== below.color && top.rank === below.rank + 1) return true;
+        }
+      }
+    }
+
+    // Freeing a whole column can be useful if a movable King is currently
+    // covering a face-down card in another column.
+    if (src.index === 0 && game.tableau[Number(move.dest.pile)].length) {
+      return game.tableau.some((other, col) => {
+        if (col === Number(src.pile) || col === Number(move.dest.pile)) return false;
+        const firstFaceUp = other.findIndex(id => game.faceUp[id]);
+        return firstFaceUp > 0 && CARDS[other[firstFaceUp]].rank === 13;
+      });
+    }
+    return false; // Only reshuffles cards already face-up.
+  }
+
+  // Check every card that can become the playable waste card by legally
+  // drawing/recycling three at a time. Stop on a repeated stock/waste cycle.
+  function hasReachableWasteMove() {
+    function canPlay(id) {
+      const card = CARDS[id];
+      if (game.foundations[card.suit].length === card.rank - 1) return true;
+      return game.tableau.some(pile => {
+        if (!pile.length) return card.rank === 13;
+        const top = CARDS[pile[pile.length - 1]];
+        return top.color !== card.color && top.rank === card.rank + 1;
+      });
+    }
+    let stock = [...game.stock];
+    let waste = [...game.waste];
+    const seen = new Set();
+    while (stock.length || waste.length) {
+      const key = stock.join(',') + '|' + waste.join(',');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      if (waste.length && canPlay(waste[waste.length - 1])) return true;
+      if (stock.length) {
+        for (let i = 0; i < 3 && stock.length; i++) waste.push(stock.pop());
+      } else {
+        stock = waste.reverse();
+        waste = [];
+      }
+    }
+    return false;
+  }
+
+  function usefulHintMoves() {
+    return sources().flatMap(src => candidateMoves(src)
+      .map(item => ({ ...item, src })))
+      .filter(move => isProductiveHintMove(move))
+      .sort((a, b) => b.rating - a.rating);
+  }
+
   function showHint() {
-    if (game.won) return;
-    const allMoves = sources().flatMap(src => candidateMoves(src).map(item => ({ ...item, src })));
-    // Favor advancing foundations and opening facedown cards; ignore cycles between empty columns.
-    allMoves.sort((a, b) => b.rating - a.rating);
-    const usefulMove = allMoves.find(m => m.rating > 5);
-    if (usefulMove) {
-      hintMark = { src: usefulMove.src, dest: usefulMove.dest };
+    if (game.won || autoFinishing) return;
+    const move = usefulHintMoves()[0];
+    if (move) {
+      hintMark = { src: move.src, dest: move.dest };
       render();
-      const id = getSourceCards(usefulMove.src)[0];
-      setStatus(`Hint: move ${cardName(id)} to ${usefulMove.dest.zone === 'foundation' ? SUIT_NAMES[usefulMove.dest.pile] + ' foundation' : 'tableau ' + (Number(usefulMove.dest.pile) + 1)}.`);
-    } else if (game.stock.length || game.waste.length) {
+      const id = getSourceCards(move.src)[0];
+      const destination = move.dest.zone === 'foundation'
+        ? SUIT_NAMES[move.dest.pile] + ' foundation'
+        : 'tableau ' + (Number(move.dest.pile) + 1);
+      setStatus(`Hint: move ${cardName(id)} to ${destination}.`);
+    } else if (hasReachableWasteMove()) {
       hintMark = null;
       render();
-      setStatus('Hint: draw from the deck or recycle the waste to see more cards.');
+      setStatus('Hint: draw or recycle the deck to reach another playable card.');
       document.querySelector('.stock-pile')?.classList.add('hint-target');
     } else {
       hintMark = null;
       render();
-      setStatus('No available moves found. Use Undo or start a new game.');
+      setStatus('There are no useful cards left to play. Only back-and-forth moves remain — try Undo or New Game.');
     }
+  }
+
+  // Plan a *legal*, foundation-only auto-complete before doing anything.
+  // The planner operates on copies and only returns a plan that actually wins.
+  // It handles draw-three stock/waste recycling instead of magically moving
+  // inaccessible cards. All tableau cards must already be face-up, and the
+  // complete stock must have been looked through at least once.
+  function planAutoFinish() {
+    if (game.won || autoFinishing) return null;
+    if (!game.tableau.every(pile => pile.every(id => game.faceUp[id]))) return null;
+    if (game.stock.length > 0 && game.redeals === 0) return null;
+
+    const stock = [...game.stock];
+    const waste = [...game.waste];
+    const tableau = game.tableau.map(pile => [...pile]);
+    const foundationSizes = Object.fromEntries(SUITS.map(suit => [suit, game.foundations[suit].length]));
+    const plan = [];
+    const seenWithoutProgress = new Set();
+
+    for (let step = 0; step < 3500; step++) {
+      if (SUITS.every(suit => foundationSizes[suit] === 13)) return plan;
+      let move = null;
+      for (let col = 0; col < 7; col++) {
+        const cardId = tableau[col][tableau[col].length - 1];
+        if (!cardId) continue;
+        const card = CARDS[cardId];
+        if (card.rank === foundationSizes[card.suit] + 1) {
+          tableau[col].pop();
+          foundationSizes[card.suit] += 1;
+          move = { type: 'foundation', from: 'tableau', col, id: cardId };
+          break;
+        }
+      }
+      if (!move && waste.length) {
+        const cardId = waste[waste.length - 1];
+        const card = CARDS[cardId];
+        if (card.rank === foundationSizes[card.suit] + 1) {
+          waste.pop();
+          foundationSizes[card.suit] += 1;
+          move = { type: 'foundation', from: 'waste', id: cardId };
+        }
+      }
+      if (move) {
+        plan.push(move);
+        seenWithoutProgress.clear();
+        continue;
+      }
+      const position = stock.join(',') + '|' + waste.join(',');
+      if (seenWithoutProgress.has(position)) return null;
+      seenWithoutProgress.add(position);
+      if (stock.length) {
+        for (let i = 0; i < 3 && stock.length; i++) waste.push(stock.pop());
+        plan.push({ type: 'draw' });
+      } else if (waste.length) {
+        stock.push(...waste.reverse());
+        waste.length = 0;
+        plan.push({ type: 'recycle' });
+      } else return null;
+    }
+    return null;
+  }
+
+  function maybeAutoFinish() {
+    const plan = planAutoFinish();
+    if (!plan || !plan.length) return;
+    remember(); // One Undo restores the entire position before auto-finishing.
+    autoFinishing = true;
+    selected = null;
+    lastClick = null;
+    hintMark = null;
+    setStatus('All cards are ready! Automatically finishing the foundations…');
+    save();
+    render();
+
+    let step = 0;
+    function advance() {
+      if (!autoFinishing) return;
+      const action = plan[step++];
+      if (!action) {
+        autoFinishing = false;
+        renderStats();
+        return;
+      }
+      let fromRect = null;
+      if (action.type === 'foundation') {
+        const fromCard = [...board.querySelectorAll(`[data-card="${action.id}"]`)]
+          .find(el => el.dataset.zone === action.from);
+        fromRect = fromCard?.getBoundingClientRect() || null;
+        const pile = action.from === 'waste' ? game.waste : game.tableau[action.col];
+        if (pile[pile.length - 1] !== action.id) {
+          autoFinishing = false;
+          setStatus('Automatic finish stopped because the board changed.');
+          render();
+          return;
+        }
+        pile.pop();
+        game.foundations[CARDS[action.id].suit].push(action.id);
+        game.score += 10;
+        game.moves += 1;
+        setStatus(`Auto-finish: ${cardName(action.id)} → foundation`);
+      } else if (action.type === 'draw') {
+        for (let i = 0; i < 3 && game.stock.length; i++) {
+          const cardId = game.stock.pop();
+          game.waste.push(cardId);
+          game.faceUp[cardId] = true;
+        }
+        game.moves += 1;
+      } else {
+        game.stock = game.waste.reverse();
+        game.waste = [];
+        game.redeals += 1;
+        for (const id of game.stock) game.faceUp[id] = false;
+        game.moves += 1;
+      }
+
+      game.won = SUITS.every(suit => game.foundations[suit].length === 13);
+      save();
+      render();
+
+      // Visually slide each card into its foundation. The game state is
+      // updated first, so animations cannot cause an illegal intermediate move.
+      if (action.type === 'foundation' && fromRect) {
+        const target = [...board.querySelectorAll(`[data-card="${action.id}"]`)]
+          .find(el => el.dataset.zone === 'foundation');
+        const toRect = target?.getBoundingClientRect();
+        if (target && toRect && typeof target.animate === 'function') {
+          target.animate([
+            { transform: `translate(${fromRect.left - toRect.left}px, ${fromRect.top - toRect.top}px)` },
+            { transform: 'translate(0px, 0px)' }
+          ], { duration: 260, easing: 'ease-out' });
+        }
+      }
+      if (game.won) {
+        setTimeout(() => {
+          autoFinishing = false;
+          renderStats();
+          setStatus('All 52 cards moved to the foundations. You won!');
+          displayWin();
+        }, 280);
+      } else {
+        setTimeout(advance, action.type === 'foundation' ? 300 : 70);
+      }
+    }
+    setTimeout(advance, 250);
   }
 
   function drawHint() {
@@ -356,7 +594,7 @@
   }
 
   board.addEventListener('click', event => {
-    if (game.won) return;
+    if (game.won || autoFinishing) return;
     const el = event.target.closest('.card[data-zone]');
     const pile = event.target.closest('.pile');
     if (pile?.dataset.targetZone === 'stock') return drawStock();
@@ -399,6 +637,7 @@
   });
 
   board.addEventListener('dragstart', event => {
+    if (autoFinishing) return event.preventDefault();
     const card = event.target.closest('.card[data-draggable="true"]');
     if (!card) return event.preventDefault();
     const src = srcFromCard(card);
@@ -425,6 +664,7 @@
   });
   board.addEventListener('drop', event => {
     event.preventDefault();
+    if (autoFinishing) return;
     board.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
     const dest = destFromPile(event.target.closest('.pile'));
     let src;
@@ -433,6 +673,7 @@
   });
 
   function undo() {
+    if (autoFinishing) return;
     if (!history.length) return setStatus('No moves left to undo.');
     const elapsed = game.elapsed;
     game = history.pop();
@@ -446,6 +687,7 @@
     render();
   }
   function newGame(force = false) {
+    if (autoFinishing) return;
     if (!force && game.started && game.moves > 0 && !game.won && !window.confirm('Start a new game? Your current game will be replaced.')) return;
     game = freshDeal();
     history = [];
@@ -472,6 +714,7 @@
   rulesModal.addEventListener('click', event => { if (event.target === rulesModal) rulesModal.hidden = true; });
   document.getElementById('play-again-btn').addEventListener('click', () => newGame(true));
   document.addEventListener('keydown', event => {
+    if (autoFinishing) return;
     if (event.key === 'Escape') { rulesModal.hidden = true; selected = null; hintMark = null; render(); return; }
     if (event.target.closest('button, input, textarea') || event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
@@ -485,6 +728,7 @@
   if (game.won) displayWin();
   else if (game.moves > 0) statusText = 'Game restored. Double-click a card to send it to a legal pile.';
   render();
+  maybeAutoFinish();
   setInterval(() => {
     if (!game.started || game.won || document.hidden) return;
     game.elapsed += 1;
@@ -503,6 +747,6 @@
 
   // Development-only inspection hook. No hidden-card information is rendered or sent to a server.
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-    window.__klondikeDebug = Object.freeze({ state: () => snapshot(), sources, canMove, autoMove, undo, newGame });
+    window.__klondikeDebug = Object.freeze({ state: () => snapshot(), sources, canMove, autoMove, undo, newGame, usefulHintMoves, planAutoFinish });
   }
 })();
